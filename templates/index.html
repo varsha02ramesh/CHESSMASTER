@@ -1,1 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CHESSMASTER — Play with purpose</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if page in ['landing','login','register'] %}
+  <header class="public-nav"><a class="brand" href="/">♜ CHESS<span>MASTER</span></a><nav><a href="/login">Sign in</a><a class="nav-cta" href="/register">Create account</a></nav></header>
+{% else %}
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard">♜ CHESS<span>MASTER</span></a>
+    <div class="side-label">PLAY</div><a href="/dashboard">▦ &nbsp; Dashboard</a><a href="/dashboard#new-game">♞ &nbsp; New game</a>
+    <div class="side-label">YOUR RECORD</div><a href="/history">◷ &nbsp; Match history</a><a href="/leaderboard">♛ &nbsp; Leaderboard</a>
+    <div class="side-bottom"><div class="avatar">{{ player.username[0]|upper if player else 'P' }}</div><div><b>{{ player.username if player else '' }}</b><small>Rating {{ player.rating if player else '' }}</small></div><a class="logout" href="/logout">↗</a></div>
+  </aside>
+{% endif %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}<div class="flash-wrap">{% for category,message in messages %}<div class="flash {{category}}">{{message}}</div>{% endfor %}</div>{% endif %}
+{% endwith %}
+
+{% if page == 'landing' %}
+<main class="hero"><div class="hero-copy"><div class="eyebrow">THE GAME OF STRATEGY · REIMAGINED</div><h1>THINK AHEAD.<br><em>PLAY BOLD.</em></h1><p>A complete chess arena. Create your player identity, challenge friends, face the computer and build your legacy — one move at a time.</p><div class="hero-actions"><a class="btn gold" href="/register">Create your account →</a><a class="btn ghost" href="/login">Sign in</a></div><div class="hero-stats"><div><b>64</b><small>SQUARES</small></div><div><b>2</b><small>PLAY MODES</small></div><div><b>∞</b><small>POSSIBILITIES</small></div></div></div><div class="hero-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="king">♚</div><div class="art-caption">MASTER THE BOARD <span>EST. 2026</span></div></div></main>
+{% elif page in ['login','register'] %}
+<main class="auth-layout"><div class="auth-art"><div class="big-piece">♞</div><div class="eyebrow">YOUR NEXT MOVE STARTS HERE</div><h2>Every great player<br>has a first game.</h2><p>Join the arena. Track your progress. Earn your place on the leaderboard.</p></div><section class="auth-card"><div class="eyebrow">{{ 'PLAYER ACCESS' if page=='login' else 'JOIN THE ARENA' }}</div><h1>{{ 'Welcome back.' if page=='login' else 'Create player account.' }}</h1><p class="muted">{{ 'Sign in to continue your match.' if page=='login' else 'Your chess journey starts with a username.' }}</p>
+<form method="post">
+{% if page=='register' %}<label>USERNAME</label><input name="username" minlength="3" maxlength="20" required placeholder="e.g. KnightRider"><label>EMAIL ADDRESS</label><input name="email" type="email" required placeholder="you@example.com">{% else %}<label>USERNAME OR EMAIL</label><input name="identity" required placeholder="Your username or email">{% endif %}
+<label>PASSWORD</label><input name="password" type="password" minlength="{{ 8 if page=='register' else 1 }}" required placeholder="At least 8 characters">
+<button class="btn gold full" type="submit">{{ 'Create account →' if page=='register' else 'Sign in →' }}</button></form><p class="switch-auth">{{ 'Already registered?' if page=='register' else 'New to CHESSMASTER?' }} <a href="{{ '/login' if page=='register' else '/register' }}">{{ 'Sign in' if page=='register' else 'Create an account' }}</a></p></section></main>
+{% elif page == 'dashboard' %}
+<main class="content"><div class="topline"><div><div class="eyebrow">PLAYER COMMAND CENTER</div><h1>Welcome back, {{ player.username }}.</h1><p class="muted">Ready to make your next move?</p></div><div class="rating-pill">♛ &nbsp; {{ player.rating }} <small>RATING</small></div></div>
+<div class="stat-grid"><div class="stat-card"><small>VICTORIES</small><b>{{player.wins}}</b><span>Games won</span></div><div class="stat-card"><small>DEFEATS</small><b>{{player.losses}}</b><span>Games lost</span></div><div class="stat-card"><small>DRAWS</small><b>{{player.draws}}</b><span>Games drawn</span></div><div class="stat-card"><small>TOTAL GAMES</small><b>{{player.wins+player.losses+player.draws}}</b><span>Career matches</span></div></div>
+<div class="dashboard-grid"><section class="panel" id="new-game"><div class="panel-head"><div><div class="eyebrow">CHOOSE YOUR CHALLENGE</div><h2>Start a new game</h2></div><span class="live-dot">● READY</span></div><div class="mode-cards"><button class="mode-card" onclick="newGame('ai')"><div class="mode-icon">♟</div><b>VS COMPUTER</b><p>Test your strategy against the CHESSMASTER AI.</p><span>PLAY NOW ↗</span></button><button class="mode-card" onclick="showPvp()"><div class="mode-icon">♞</div><b>VS PLAYER</b><p>Challenge another registered player by username.</p><span>CHALLENGE ↗</span></button></div><div id="pvp-form" class="pvp-form hidden"><input id="opponent" placeholder="Opponent's registered username"><button class="btn gold" onclick="newGame('pvp')">Send challenge →</button></div><div id="new-error" class="inline-error"></div></section><section class="panel"><div class="panel-head"><div><div class="eyebrow">TOP PLAYERS</div><h2>Leaderboard</h2></div><a class="text-link" href="/leaderboard">VIEW ALL →</a></div>{% for item in leaders %}<div class="leader-row"><span class="rank">{{loop.index}}</span><b>{{item.username}}</b><span class="leader-rating">{{item.rating}} pts</span></div>{% else %}<p class="muted">No players yet.</p>{% endfor %}</section></div>
+<section class="panel recent"><div class="panel-head"><div><div class="eyebrow">YOUR JOURNEY</div><h2>Recent matches</h2></div><a class="text-link" href="/history">FULL HISTORY →</a></div>{% for g in games %}<a class="history-row" href="/game/{{g.id}}"><span class="history-icon">♜</span><span><b>{{g.white_name}} <small>vs</small> {{g.black_name or 'CHESSMASTER AI'}}</b><small>{{g.mode|upper}} · {{g.created_at[:10]}}</small></span><span class="result-tag {{g.status}}">{{g.result or 'IN PROGRESS'}}</span></a>{% else %}<p class="muted">Your completed and active matches will appear here.</p>{% endfor %}</section></main>
+{% elif page == 'game' %}
+<main class="content game-content"><div class="topline"><div><div class="eyebrow">LIVE MATCH · GAME #{{game_id}}</div><h1>Make your move.</h1></div><a class="btn ghost" href="/dashboard">← Dashboard</a></div><div id="game-root" data-game-id="{{game_id}}"><div class="loading">Loading your board…</div></div></main>
+{% elif page == 'history' %}
+<main class="content"><div class="eyebrow">YOUR CHESS JOURNEY</div><h1>Match history</h1><p class="muted">Every game tells a story.</p><section class="panel recent">{% for g in games %}<a class="history-row" href="/game/{{g.id}}"><span class="history-icon">♜</span><span><b>{{g.white_name}} <small>vs</small> {{g.black_name or 'CHESSMASTER AI'}}</b><small>{{g.mode|upper}} · {{g.created_at[:16]}}</small></span><span class="result-tag {{g.status}}">{{g.result or 'IN PROGRESS'}}</span></a>{% else %}<p class="muted">No matches yet. Start your first game from the dashboard.</p>{% endfor %}</section></main>
+{% elif page == 'leaderboard' %}
+<main class="content"><div class="eyebrow">THE ARENA'S BEST</div><h1>Leaderboard</h1><p class="muted">Climb the ranks. Earn your reputation.</p><section class="panel table-panel"><table><thead><tr><th>RANK</th><th>PLAYER</th><th>RATING</th><th>WINS</th><th>LOSSES</th><th>DRAWS</th></tr></thead><tbody>{% for item in leaders %}<tr><td class="rank">#{{loop.index}}</td><td><b>{{item.username}}</b></td><td>{{item.rating}}</td><td>{{item.wins}}</td><td>{{item.losses}}</td><td>{{item.draws}}</td></tr>{% else %}<tr><td colspan="6">No players registered yet.</td></tr>{% endfor %}</tbody></table></section></main>
+{% endif %}
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>
 
